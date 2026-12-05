@@ -35,6 +35,14 @@ def picture_size(path):
     return width, height
 
 
+def picture_complete(path):
+    """Return True when the file ends with a whole PNG IEND chunk."""
+    with open(path, "rb") as handle:
+        handle.seek(-12, os.SEEK_END)
+        tail = handle.read(12)
+    return len(tail) == 12 and tail[4:8] == b"IEND" and tail[8:] == b"\xaeB`\x82"
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     source = os.path.join(here, PICTURE)
@@ -47,11 +55,15 @@ def main():
     width, height = picture_size(source)
     if width > LIMIT_SIDE or height > LIMIT_SIDE:
         complain(f"entry.png is {width}x{height}, over 1024x1024")
+    if not picture_complete(source):
+        complain("entry.png ends without a whole IEND chunk")
 
     target_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     os.makedirs(target_dir, exist_ok=True)
     target = os.path.join(target_dir, PICTURE)
     shutil.copyfile(source, target)
+    if os.path.getsize(target) != size:
+        complain("the copy came out a different size than entry.png")
     os.chmod(target, 0o644)
     print(f"wrote {target} ({width}x{height}, {size} bytes)")
 
